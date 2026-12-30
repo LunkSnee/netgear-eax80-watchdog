@@ -1,0 +1,8 @@
+.git
+.gitignore
+__pycache__
+*.pyc
+tests
+README.md
+LICENSE
+compose.example.yaml

@@ -1,0 +1,23 @@
+services:
+  eax80-watchdog:
+    build: .
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      EAX80_HOST: "192.168.1.250"
+      EAX80_MAC: "AA:BB:CC:DD:EE:FF"
+      EAX80_PASSWORD_FILE: /run/secrets/eax80_password
+      # Optional:
+      # EAX80_USER: "admin"
+      # NTFY_URL_FILE: /run/secrets/ntfy_url
+    secrets:
+      - eax80_password
+
+secrets:
+  eax80_password:
+    file: ./secrets/eax80_password
