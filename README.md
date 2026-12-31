@@ -19,6 +19,8 @@ CFG80211-ERROR) __wl_cfg80211_scan : Scan err = (-16), busy?-16
 
 Linux and the 2.4 GHz AP remain alive during this deadlock, and cycling the 5 GHz interface (`wl -i eth6 down; sleep 3; wl -i eth6 up`) breaks the deadlock and restores the uplink in ~30–40 seconds without rebooting the extender.
 
+> **Known trigger (WPA3-SAE):** On 5 GHz uplinks using **WPA3-SAE** (`ieee80211w=2`), the standard 12-hour PMKSA lifetime (`43,200s`, visible via `wpa_cli pmksa`) can trigger this `BCME -16` deadlock like clockwork every 12 hours when `wpa_supplicant` re-authenticates. Switching the upstream 5 GHz backhaul to **WPA2-PSK (AES)** can prevent the 12-hour freezes altogether while keeping this watchdog as a safety net.
+
 ## How It Works
 
 The repo consists of two small, readable files:
