@@ -396,7 +396,7 @@ class _TelnetClient:
 
 
 def _parse_action_events(log_output: str) -> list[tuple[str, str, str]]:
-    events = []
+    events: set[tuple[str, str, str]] = set()
     for line in log_output.splitlines():
         m = _EVENT_TS_RE.match(line.strip())
         if not m:
@@ -404,8 +404,8 @@ def _parse_action_events(log_output: str) -> list[tuple[str, str, str]]:
         ts, etype, details = m.group(1), m.group(2), m.group(3).strip()
         if etype == "RECOVERED" and "bounced=1" not in details:
             continue
-        events.append((ts, etype, details))
-    return events
+        events.add((ts, etype, details))
+    return sorted(events)[-20:]
 
 
 def _notify_new_events(config: WatchdogConfig, log_output: str, state: dict) -> int:
@@ -485,7 +485,7 @@ def ensure_watchdog(config: WatchdogConfig, state: dict | None = None) -> str:
                 log_out = client.run(
                     f"cat {USB_LOG_PATH}.1 {USB_LOG_PATH} {TMP_LOG_PATH} {PERSIST_EVENTS_PATH} 2>/dev/null "
                     "| grep -E ' (ACTION_WIFI_BOUNCE|ACTION_REBOOT|RECOVERED) ' "
-                    "| sort -u | tail -n 20 || true"
+                    "| tail -n 40 || true"
                 )
                 notified = _notify_new_events(config, log_out, state)
             notif_suffix = f"; notified={notified}" if notified else ""
