@@ -92,6 +92,15 @@ log_action() {
     fi
 }
 
+# On WPA3-SAE uplinks, wpa_supplicant's default 12-hour PMKSA lifetime (43,200s) triggers
+# SAE re-authentication that can deadlock the Broadcom wl1 driver in BCME -16. Extending
+# dot11RSNAConfigPMKLifetime to 1 year prevents recurring 12-hour freezes on subsequent
+# PMKSA entries while leaving WPA2-PSK and 802.1X/Enterprise uplinks untouched.
+if [ -S "/var/run/wl1_wpa_supplicant/$IFACE" ] && \
+   wpa_cli -p /var/run/wl1_wpa_supplicant -i "$IFACE" status 2>/dev/null | grep -q '^key_mgmt=SAE'; then
+    wpa_cli -p /var/run/wl1_wpa_supplicant -i "$IFACE" set dot11RSNAConfigPMKLifetime 31536000 >/dev/null 2>&1
+fi
+
 log_line "$(ts) START pid=$$ target=$CONFIG_TARGET iface=$IFACE bounce=${BOUNCE_TICKS}ticks reboot=${REBOOT_TICKS}ticks"
 
 STATE="INIT"

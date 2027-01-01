@@ -160,6 +160,8 @@ class RenderScriptTests(unittest.TestCase):
         self.assertIn('if [ "$FAIL_COUNT" -ge "$BOUNCE_TICKS" ]', script)
         self.assertIn('$2!="0.0.0.0" && $2!~/^127\\./ && $4~/G/', script)
         self.assertIn('PERSIST_EVENTS="/data/eax80-monitor.events"', script)
+        self.assertIn("grep -q '^key_mgmt=SAE'", script)
+        self.assertIn("set dot11RSNAConfigPMKLifetime 31536000", script)
         for leftover in ("__CONFIG_TAG__", "__TARGET__", "__IFACE__", "__BOUNCE_TICKS__", "__REBOOT_TICKS__"):
             self.assertNotIn(leftover, script)
 

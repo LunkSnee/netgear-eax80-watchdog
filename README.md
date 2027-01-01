@@ -19,13 +19,13 @@ CFG80211-ERROR) __wl_cfg80211_scan : Scan err = (-16), busy?-16
 
 Linux and the 2.4 GHz AP remain alive during this deadlock, and cycling the 5 GHz interface (`wl -i eth6 down; sleep 3; wl -i eth6 up`) breaks the deadlock and restores the uplink in ~30–40 seconds without rebooting the extender.
 
-> **Known trigger (WPA3-SAE):** On 5 GHz uplinks using **WPA3-SAE** (`ieee80211w=2`), the standard 12-hour PMKSA lifetime (`43,200s`, visible via `wpa_cli pmksa`) can trigger this `BCME -16` deadlock like clockwork every 12 hours when `wpa_supplicant` re-authenticates. Switching the upstream 5 GHz backhaul to **WPA2-PSK (AES)** can prevent the 12-hour freezes altogether while keeping this watchdog as a safety net.
+> **Known trigger (WPA3-SAE):** On 5 GHz uplinks using **WPA3-SAE** (`key_mgmt=SAE`, `ieee80211w=2`), `wpa_supplicant`'s default 12-hour PMKSA lifetime (`dot11RSNAConfigPMKLifetime = 43,200s`, visible via `wpa_cli pmksa`) triggers a SAE re-authentication every 12 hours that reliably deadlocks the stock Broadcom `wl1` driver in `BCME -16`. On startup, `eax80-monitor.sh` checks whether `key_mgmt=SAE` is active on the uplink interface and, if so, raises `dot11RSNAConfigPMKLifetime` to `31536000` (1 year). Because the initial PMKSA is created at boot before the script starts, the uplink may still bounce once at the first 12-hour mark after a reboot; every PMKSA created afterward uses the 1-year lifetime, eliminating recurring 12-hour freezes (while leaving WPA2-PSK, Open, and 802.1X/Enterprise networks untouched). Switching the backhaul to **WPA2-PSK (AES)** also avoids SAE PMKSA expiration entirely.
 
 ## How It Works
 
 The repo consists of two small, readable files:
 
-- **[`eax80-monitor.sh`](eax80-monitor.sh)** — Runs on the EAX80 at `/data/eax80-monitor.sh`. Every 60 seconds it pings the upstream gateway (`PING_TARGET=auto` detects the default gateway from `route -n`), with a 180-second post-boot grace period before taking action:
+- **[`eax80-monitor.sh`](eax80-monitor.sh)** — Runs on the EAX80 at `/data/eax80-monitor.sh`. On startup, if the uplink uses WPA3-SAE (`key_mgmt=SAE`), it extends `wpa_supplicant`'s `dot11RSNAConfigPMKLifetime` from 12 hours to 1 year to prevent recurring 12-hour PMKSA re-auth deadlocks (no-op on WPA2-PSK/Enterprise). Every 60 seconds it pings the upstream gateway (`PING_TARGET=auto` detects the default gateway from `route -n`), with a 180-second post-boot grace period before taking action:
   - After **`BOUNCE_AFTER`** seconds (default `180` = 3 min / 3 failed checks): bounces the 5 GHz uplink (`wl -i eth6 down; sleep 3; wl -i eth6 up`).
   - After **`REBOOT_AFTER`** seconds (default `900` = 15 min / 15 failed checks): runs `/sbin/reboot` as a fallback.
   - Logs state transitions (`START`, `FAIL`, `ACTION_WIFI_BOUNCE`, `ACTION_REBOOT`, `RECOVERED`) to an attached USB drive (`/var/tmp/mnt/usb0/part1/eax80-monitor/monitor.log`, rotated at 5 MB) or falls back to capped `/tmp/eax80-monitor.log` + `/data/eax80-monitor.events` when no USB drive is attached.
